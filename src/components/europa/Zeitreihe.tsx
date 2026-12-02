@@ -29,6 +29,8 @@ export type ZeitreiheProps = {
   abNull?: boolean
   hoehe?: number
   ariaLabel: string
+  /** Stellen der Zeitachse mit Marke (Index in `achse`), etwa jeder Januar runder Jahre. Ohne sie gleichmaessig verteilt. */
+  marken?: number[]
 }
 
 /** Kleines Linienstueck fuer Legende und Tabelle, mit demselben Strichmuster wie im Diagramm. */
@@ -50,7 +52,7 @@ export function ReihenMarke({ farbe, strich }: { farbe: string; strich?: string 
  * einzelner Wert zwischen zwei Luecken steht als Punkt da. Jede Reihe hat
  * Farbe und Strichmuster. Die Werte gibt es darunter auch als Tabelle.
  */
-export function Zeitreihe({ achse, achseKurz, reihen, format, formatMarke, yTitel, abNull, hoehe = 220, ariaLabel }: ZeitreiheProps) {
+export function Zeitreihe({ achse, achseKurz, reihen, format, formatMarke, yTitel, abNull, hoehe = 220, ariaLabel, marken }: ZeitreiheProps) {
   const { c, t } = useTheme()
   const n = achse.length
   const [wahl, setWahl] = useState<number | null>(null)
@@ -123,7 +125,7 @@ export function Zeitreihe({ achse, achseKurz, reihen, format, formatMarke, yTite
             <span key={r.name} style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.sm }}>
               <ReihenMarke farbe={r.farbe} strich={r.strich} />
               {reihen.length > 1 && <span style={{ color: c.inkSoft }}>{r.name}</span>}
-              <strong>{v == null ? t('zrKeinWert') : format(v)}</strong>
+              <strong style={{ whiteSpace: 'nowrap' }}>{v == null ? t('zrKeinWert') : format(v)}</strong>
             </span>
           )
         })}
@@ -133,7 +135,7 @@ export function Zeitreihe({ achse, achseKurz, reihen, format, formatMarke, yTite
         yTitel={abgeschnitten ? `${yTitel} · ${fuelle(t('dgAbgeschnitten'), { wert: (formatMarke ?? format)(skala.lo) })}` : yTitel}
         skala={skala}
         marke={formatMarke ?? format}
-        xMarken={zeitMarken(n).map((i) => ({ pos: x(i), text: kurz[i] }))}
+        xMarken={(marken ?? zeitMarken(n)).map((i) => ({ pos: x(i), text: kurz[i] }))}
         hoehe={hoehe}
         flaecheStil={{ touchAction: 'pan-y', cursor: 'crosshair' }}
         flaeche={{
