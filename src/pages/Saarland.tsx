@@ -9,6 +9,7 @@ import { fuelle, zahl } from '../components/europa/format'
 import { QuellenZeile } from '../components/europa/QuellenZeile'
 import { GebietsKarte } from '../components/saarland/GebietsKarte'
 import { Gebietssuche } from '../components/saarland/Gebietssuche'
+import { AtlasReiter } from '../components/saarland/AtlasReiter'
 import { ATLAS, gebietPfad } from '../components/saarland/pfade'
 import type { Karte, Katalog, RegionenListe } from '../components/saarland/typen'
 import { useGebietsKarte } from '../components/saarland/useGebietsKarte'
@@ -172,6 +173,7 @@ export default function Saarland() {
   return (
     <div style={{ paddingBottom: spacing.xxl }}>
       <PageHeader kicker={t('saKicker')} title={t('saTitel')} subtitle={t('saIntro')} />
+      <AtlasReiter ansicht="atlas" />
 
       <Toolbar label={t('saEbene')}>
         <ViewToggle<Ebene>

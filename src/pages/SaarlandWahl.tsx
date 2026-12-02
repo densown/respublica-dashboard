@@ -7,6 +7,7 @@ import { useIsMobile } from '../hooks/useMediaQuery'
 import { useSeo } from '../hooks/useSeo'
 import { datumLang, fuelle, zahl } from '../components/europa/format'
 import { QuellenZeile } from '../components/europa/QuellenZeile'
+import { AtlasReiter } from '../components/saarland/AtlasReiter'
 import { ATLAS, gebietPfad } from '../components/saarland/pfade'
 import { Sitzrechner, type Vorlage } from '../components/saarland/Sitzrechner'
 import { LTW_SAARLAND } from '../components/saarland/sitze'
@@ -96,9 +97,6 @@ export default function SaarlandWahl() {
 
   return (
     <div style={{ paddingBottom: spacing.xxl }}>
-      <Link to={ATLAS} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, textDecoration: 'none' }}>
-        ← {t('saZurueck')}
-      </Link>
       <PageHeader
         kicker={`${t('saKicker')} ${t('saTitel')}`}
         title={t('saWahlTitel')}
@@ -115,6 +113,7 @@ export default function SaarlandWahl() {
         }
         subtitle={t('saWahlIntro')}
       />
+      <AtlasReiter ansicht="wahl" />
 
       <div style={schmal ? { display: 'grid', gap: spacing.xl } : { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: spacing.xxxl, alignItems: 'start' }}>
         <Section title={t('saWahlStandTitel')} aside={umfragen?.umfragen.length ? fuelle(t('saWahlStandAside'), { n: umfragen.umfragen.length }) : undefined}>
