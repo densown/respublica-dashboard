@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { EmptyState, PageHeader, Piktogramm, Platzhalter, Section, useTheme } from '../design-system'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { EmptyState, PageHeader, Piktogramm, Platzhalter, Section, useTheme, ViewToggle } from '../design-system'
 import { fonts, fontSize, lineHeight, spacing } from '../design-system/tokens'
 import { useApi } from '../hooks/useApi'
 import { useIsMobile } from '../hooks/useMediaQuery'
@@ -12,6 +12,8 @@ import { ATLAS, gebietPfad } from '../components/saarland/pfade'
 import type { RegionenListe, RegionQuelle, Steckbrief, SteckbriefKennzahl } from '../components/saarland/typen'
 import { useGebietsKarte } from '../components/saarland/useGebietsKarte'
 import { SAARLAND, wertText, zeitMarke } from '../components/saarland/werte'
+import { GERDA, WAHL_TYP_KEY, WAHL_TYPEN, wahlTypAus, type WahlRegion, type WahlTyp } from '../components/saarland/wahlen'
+import { WahlBalken } from '../components/saarland/WahlBalken'
 
 const AGS_RE = /^10(\d{3}|\d{6})$/
 
@@ -42,6 +44,16 @@ export default function SaarlandGebiet() {
   const lage = !istKreis && gemeinden ? { karte: gemeinden, hervor: ags } : kreise ? { karte: kreise, hervor: istKreis ? ags : ags.slice(0, 5) } : null
 
   const { data: imKreis } = useApi<RegionenListe>(istKreis && gueltig ? `/api/regionen?land=${SAARLAND}&ebene=gemeinde` : '')
+
+  // Wahlen: alle Wahlen dieses Gebiets, eine Wahlart auf einmal (?wahl=state), neueste als Grafik
+  const [params, setParams] = useSearchParams()
+  const { data: wahlen } = useApi<WahlRegion>(gueltig ? `/api/wahlen/region/${ags}` : '')
+  const wahlArten = useMemo(() => WAHL_TYPEN.filter((w) => wahlen?.elections.some((e) => e.typ === w)), [wahlen])
+  const wahlTyp: WahlTyp = wahlArten.includes(wahlTypAus(params.get('wahl'))) ? wahlTypAus(params.get('wahl')) : wahlArten[0] ?? 'state'
+  const wahlReihe = useMemo(
+    () => (wahlen?.elections ?? []).filter((e) => e.typ === wahlTyp).sort((a, b) => b.year - a.year),
+    [wahlen, wahlTyp],
+  )
   const gemeindenImKreis = useMemo(() => (imKreis?.regionen ?? []).filter((r) => r.kreis === ags), [imKreis, ags])
 
   // Quellen der Kennzahlen, jede nur einmal
@@ -178,6 +190,40 @@ export default function SaarlandGebiet() {
             {quellen.map((q) => (
               <QuellenZeile key={q.slug} quelle={q} stand={q.stand} />
             ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title={t('saWahlenTitel')} aside={wahlReihe.length > 1 ? fuelle(t('saWahlenAside'), { von: wahlReihe[wahlReihe.length - 1].year, bis: wahlReihe[0].year, n: wahlReihe.length }) : undefined}>
+        {!wahlen ? (
+          <Platzhalter zeilen={3} />
+        ) : wahlReihe.length === 0 ? (
+          <EmptyState text={t('saWahlenLeer')} />
+        ) : (
+          <div style={{ display: 'grid', gap: spacing.lg, maxWidth: 560 }}>
+            {wahlArten.length > 1 && (
+              <ViewToggle<WahlTyp>
+                ariaLabel={t('saWahlArt')}
+                value={wahlTyp}
+                onChange={(v) => {
+                  const next = new URLSearchParams(params)
+                  if (v === wahlArten[0]) next.delete('wahl')
+                  else next.set('wahl', v)
+                  setParams(next, { replace: true })
+                }}
+                options={wahlArten.map((w) => ({ value: w, label: t(WAHL_TYP_KEY[w]) }))}
+              />
+            )}
+            <WahlBalken wahl={wahlReihe[0]} davor={wahlReihe[1] ?? null} titel={`${t(WAHL_TYP_KEY[wahlTyp])} ${wahlReihe[0].year}`} />
+            {!istKreis && (
+              <p style={{ margin: 0, fontFamily: fonts.body, fontSize: fontSize.sm, lineHeight: lineHeight.normal, color: c.muted, maxWidth: '62ch' }}>
+                {t('saWahlenVergleich')}{' '}
+                <Link to={`${ATLAS}?kennzahl=wahl:winning_party&wahl=${wahlTyp}`} style={{ color: c.ink }}>
+                  {t('saWahlenKarteLink')}
+                </Link>
+              </p>
+            )}
+            <QuellenZeile quelle={GERDA} stand={null} />
           </div>
         )}
       </Section>
