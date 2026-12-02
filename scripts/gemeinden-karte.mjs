@@ -4,6 +4,7 @@
 //
 //   node scripts/gemeinden-karte.mjs --land 10 --ebene kreis
 //   node scripts/gemeinden-karte.mjs --land 10 --ebene gemeinde --quelle /pfad/gemeinden-10.geojson
+//   ... --ziel dist/data/gemeinde-10.json      (anderer Zielpfad, etwa beim Deploy)
 //
 // Ebene kreis liest public/data/kreise.json (liegt im Repo). Ebene gemeinde
 // braucht die Gemeindegrenzen aus VG250, die respublica-api mit
@@ -11,8 +12,13 @@
 // Ergebnis: public/data/<ebene>-<land>.json mit Pfad, Mittelpunkt und
 // Flaechenanteil je Gebiet, dazu die Kreisgrenzen als Rahmen. So braucht die
 // Seite zur Laufzeit keine Kartenbibliothek. Koordinaten in WGS84 (lon, lat).
+//
+// Die Kreiskarten liegen im Repo. Die Gemeindekarten entstehen beim Deploy
+// auf dem Server aus den GeoJSON-Dateien des Imports (deploy/autodeploy.sh,
+// KARTEN_DIR), weil die Grenzen dort erzeugt werden und je Land gut 100 KB
+// wiegen.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { geoArea, geoConicConformal, geoPath } from 'd3-geo'
@@ -118,6 +124,7 @@ const aus = {
     .filter((k) => k.d)
     .sort((a, b) => a.ags.localeCompare(b.ags)),
 }
-const ziel = join(wurzel, `public/data/${ebene}-${land}.json`)
+const ziel = resolve(wert('ziel', join(wurzel, `public/data/${ebene}-${land}.json`)))
+mkdirSync(dirname(ziel), { recursive: true })
 writeFileSync(ziel, JSON.stringify(aus))
 console.log(`${aus.gebiete.length} Gebiete (${ebene}), ${aus.kreise.length} Kreise, ${BREITE} x ${HOEHE}, ${(readFileSync(ziel).length / 1024).toFixed(0)} KB -> ${ziel}`)

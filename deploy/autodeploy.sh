@@ -16,6 +16,11 @@
 #   HEALTH_URL        oeffentliche Adresse, die nach dem Tausch 200 liefern muss
 #                     (leer gesetzt: keine Pruefung)
 #   KEEP_RELEASES     wie viele Versionen das Archiv behaelt (Standard 8)
+#   KARTEN_DIR        Ordner mit gemeinden-<land>.geojson aus dem Import der API
+#                     (scripts/import_regionen.py --karte); daraus entstehen beim
+#                     Build die Gemeindekarten dist/data/gemeinde-<land>.json.
+#                     Fehlt der Ordner, gibt es keine Gemeindekarten, die App
+#                     zeigt dann die Kreise.
 set -euo pipefail
 
 REPO_SLUG=densown/respublica-dashboard
@@ -28,6 +33,7 @@ DEPLOY_ALERT_URL=${DEPLOY_ALERT_URL:-}
 GITHUB_API=${GITHUB_API:-https://api.github.com}
 RELEASES=${RELEASES:-$APP_DIR/releases}
 KEEP_RELEASES=${KEEP_RELEASES:-8}
+KARTEN_DIR=${KARTEN_DIR:-/root/apps/gesetze/data/karten}
 
 # dist_ok, archivieren, archiv_anlegen, aufraeumen
 source "$(dirname "$(readlink -f "$0")")/versionen.sh"
@@ -116,7 +122,24 @@ build() {
   fi
   rm -rf dist.next
   log "Build nach dist.next"
-  npx tsc -b >> "$LOG" 2>&1 && npx vite build --outDir dist.next --emptyOutDir >> "$LOG" 2>&1 && dist_ok dist.next
+  npx tsc -b >> "$LOG" 2>&1 && npx vite build --outDir dist.next --emptyOutDir >> "$LOG" 2>&1 && dist_ok dist.next || return 1
+  gemeindekarten dist.next
+}
+
+# Gemeindekarten aus den GeoJSON-Dateien des API-Imports. Kein Grund, einen
+# Deploy scheitern zu lassen: ohne Karte zeigt die App die Kreise.
+gemeindekarten() {
+  local ziel=$1 datei land
+  [ -d "$KARTEN_DIR" ] || { log "KARTEN_DIR $KARTEN_DIR fehlt, keine Gemeindekarten"; return 0; }
+  for datei in "$KARTEN_DIR"/gemeinden-[0-9][0-9].geojson; do
+    [ -f "$datei" ] || continue
+    land=$(basename "$datei" .geojson); land=${land#gemeinden-}
+    if node scripts/gemeinden-karte.mjs --land "$land" --ebene gemeinde --quelle "$datei" --ziel "$ziel/data/gemeinde-$land.json" >> "$LOG" 2>&1; then
+      log "Gemeindekarte $land aus $datei"
+    else
+      log "Gemeindekarte $land fehlgeschlagen, Seite zeigt Kreise"
+    fi
+  done
 }
 
 swap_in() {
