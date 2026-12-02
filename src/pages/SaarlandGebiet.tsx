@@ -58,10 +58,14 @@ export default function SaarlandGebiet() {
   )
   const gemeindenImKreis = useMemo(() => (imKreis?.regionen ?? []).filter((r) => r.kreis === ags), [imKreis, ags])
 
-  // Verlauf je Bereich: Zeitreihe der Leitkennzahl (Einwohner, Beschaeftigte), wenn das Gebiet sie hat
+  // Verlauf je Bereich, immer im Vergleich: Gemeinde mit Kreis und Saarland, Kreis mit Saarland.
+  // Bevoelkerung und Beschaeftigte als Index (verschieden grosse Gebiete), die Arbeitslosenquote
+  // der Kreise direkt in Prozent.
   const hat = (slug: string) => !!data?.kennzahlen.some((k) => k.slug === slug && k.wert != null)
-  const { data: reiheBev } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.bevoelkerung) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.bevoelkerung}&ags=${ags}&lang=${lang}` : '')
-  const { data: reiheArb } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.arbeit) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.arbeit}&ags=${ags}&lang=${lang}` : '')
+  const vergleich = (istKreis ? [ags, SAARLAND] : [ags, ags.slice(0, 5), SAARLAND]).join(',')
+  const arbeitSlug = hat('arbeitslosenquote') ? 'arbeitslosenquote' : hat(LEITKENNZAHL.arbeit) ? LEITKENNZAHL.arbeit : null
+  const { data: reiheBev } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.bevoelkerung) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.bevoelkerung}&ags=${vergleich}&lang=${lang}` : '')
+  const { data: reiheArb } = useApi<Reihe>(gueltig && arbeitSlug ? `/api/regional/reihe?kennzahl=${arbeitSlug}&ags=${vergleich}&lang=${lang}` : '')
   const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined }
 
   const zurueck = (
@@ -154,7 +158,7 @@ export default function SaarlandGebiet() {
         ) : wahlReihe.length === 0 ? (
           <EmptyState text={t('saWahlenLeer')} />
         ) : (
-          <div style={{ display: 'grid', gap: spacing.lg, maxWidth: 560 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: spacing.lg, maxWidth: 560 }}>
             {wahlArten.length > 1 && (
               <ViewToggle<WahlTyp>
                 ariaLabel={t('saWahlArt')}
@@ -189,7 +193,7 @@ export default function SaarlandGebiet() {
         const qs = [...new Map(ks.filter((k) => k.quelle).map((k) => [k.quelle!.slug, k.quelle!])).values()]
         return (
           <Section key={b} title={t(BEREICH_KEY[b])} aside={t('saBereichAside')}>
-            {reihe && <Verlauf reihe={reihe} />}
+            {reihe && <Verlauf reihe={reihe} index={reihe.kennzahl.einheit !== '%'} />}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {ks.map((k) => (
                   <li
