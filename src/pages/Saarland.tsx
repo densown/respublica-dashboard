@@ -10,6 +10,8 @@ import { QuellenZeile } from '../components/europa/QuellenZeile'
 import { GebietsKarte } from '../components/saarland/GebietsKarte'
 import { Gebietssuche } from '../components/saarland/Gebietssuche'
 import { AtlasReiter } from '../components/saarland/AtlasReiter'
+import { BEREICH_KEY, BEREICHE, type Bereich } from '../components/saarland/bereiche'
+import { Zeitschieber } from '../components/saarland/Zeitschieber'
 import { ATLAS, gebietPfad } from '../components/saarland/pfade'
 import type { Karte, Katalog, RegionenListe } from '../components/saarland/typen'
 import { useGebietsKarte } from '../components/saarland/useGebietsKarte'
@@ -81,6 +83,26 @@ export default function Saarland() {
     else next.delete(key)
     setParams(next, { replace: true })
   }
+
+  // Kennzahlen nach Bereich gruppiert (Bevoelkerung, Arbeit, ...), Reihenfolge wie im Katalog
+  const gruppen = useMemo(() => {
+    const m = new Map<string, typeof waehlbar>()
+    for (const k of waehlbar) {
+      const b = k.bereich ?? 'sonstiges'
+      m.set(b, [...(m.get(b) ?? []), k])
+    }
+    return [...m.entries()]
+  }, [waehlbar])
+  const bereichName = (b: string) => (BEREICHE.includes(b as Bereich) ? t(BEREICH_KEY[b as Bereich]) : t('saGruppeStatistik'))
+
+  // Zeitschieber: Zeitpunkte der Kennzahl oder Jahre der Wahlart, ab zwei Staenden
+  const zeitachse = wahlMetrik
+    ? wahlJahre && wahlJahre.length > 1 && wahlJahr
+      ? { werte: wahlJahre.map(String), wert: String(wahlJahr), beschriftung: (w: string) => w }
+      : null
+    : karte && karte.zeitpunkte.length > 1
+      ? { werte: karte.zeitpunkte, wert: karte.zeitpunkt, beschriftung: (w: string) => zeitMarke(w, karte.kennzahl.takt, lang) }
+      : null
 
   // Wahlwerte in dieselbe Form wie Kennzahlwerte bringen: je Gebiet ein Wert, dazu eine Skala
   const wahl = useMemo(() => {
@@ -197,15 +219,15 @@ export default function Saarland() {
           aria-label={t('saKennzahl')}
           style={auswahlStil}
         >
-          {waehlbar.length > 0 && (
-            <optgroup label={t('saGruppeStatistik')}>
-              {waehlbar.map((k) => (
+          {gruppen.map(([bereich, ks]) => (
+            <optgroup key={bereich} label={bereichName(bereich)}>
+              {ks.map((k) => (
                 <option key={k.slug} value={k.slug}>
                   {k.name}
                 </option>
               ))}
             </optgroup>
-          )}
+          ))}
           <optgroup label={t('saGruppeWahlen')}>
             {WAHL_METRIKEN.map((m) => (
               <option key={m} value={`${WAHL_PRAEFIX}${m}`}>
@@ -233,24 +255,6 @@ export default function Saarland() {
             ))}
           </select>
         )}
-        {!wahlMetrik && karte && kz && karte.zeitpunkte.length > 1 && (
-          <select value={karte.zeitpunkt} onChange={(e) => setParam('zeitpunkt', e.target.value)} aria-label={t('saZeitpunkt')} style={auswahlStil}>
-            {[...karte.zeitpunkte].reverse().map((z) => (
-              <option key={z} value={z}>
-                {zeitMarke(z, kz.takt, lang)}
-              </option>
-            ))}
-          </select>
-        )}
-        {wahlMetrik && wahlJahre && wahlJahre.length > 1 && wahlJahr && (
-          <select value={String(wahlJahr)} onChange={(e) => setParam('zeitpunkt', e.target.value)} aria-label={t('saZeitpunkt')} style={auswahlStil}>
-            {[...wahlJahre].reverse().map((j) => (
-              <option key={j} value={String(j)}>
-                {j}
-              </option>
-            ))}
-          </select>
-        )}
       </Toolbar>
 
       <div
@@ -265,6 +269,15 @@ export default function Saarland() {
             <p style={{ margin: `0 0 ${spacing.md}px`, fontFamily: fonts.body, fontSize: fontSize.sm, lineHeight: lineHeight.normal, color: c.muted, maxWidth: '62ch' }}>
               {t('saGemeindenFolgen')}
             </p>
+          )}
+          {zeitachse && (
+            <Zeitschieber
+              werte={zeitachse.werte}
+              wert={zeitachse.wert}
+              beschriftung={zeitachse.beschriftung}
+              onChange={(w) => setParam('zeitpunkt', w)}
+              ariaLabel={t('saZeitpunkt')}
+            />
           )}
           {geometrie ? (
             <GebietsKarte
