@@ -1,0 +1,221 @@
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { EmptyState, PageHeader, Piktogramm, Platzhalter, Section, useTheme } from '../design-system'
+import { fonts, fontSize, lineHeight, spacing } from '../design-system/tokens'
+import { useApi } from '../hooks/useApi'
+import { useIsMobile } from '../hooks/useMediaQuery'
+import { useSeo } from '../hooks/useSeo'
+import { datumKurz, fuelle, zahl } from '../components/europa/format'
+import { QuellenZeile } from '../components/europa/QuellenZeile'
+import { GebietsKarte } from '../components/saarland/GebietsKarte'
+import { ATLAS, gebietPfad } from '../components/saarland/pfade'
+import type { RegionenListe, RegionQuelle, Steckbrief, SteckbriefKennzahl } from '../components/saarland/typen'
+import { useGebietsKarte } from '../components/saarland/useGebietsKarte'
+import { SAARLAND, wertText, zeitMarke } from '../components/saarland/werte'
+
+const AGS_RE = /^10(\d{3}|\d{6})$/
+
+/**
+ * Steckbrief einer Gemeinde oder eines Kreises: Lage, Stammdaten, jede
+ * Kennzahl mit letztem Wert, Vorwert und Rang im Land, dazu die Nachbarn im
+ * Kreis. Eine Adresse je Gebiet, die sich teilen laesst: /saarland/gemeinde/<AGS>.
+ */
+export default function SaarlandGebiet() {
+  const { ags = '' } = useParams()
+  const { c, t, lang } = useTheme()
+  const schmal = useIsMobile()
+  const gueltig = AGS_RE.test(ags)
+  const { data, error, loading } = useApi<Steckbrief>(gueltig ? `/api/regionen/${ags}?lang=${lang}` : '')
+  const region = data?.region
+  const istKreis = ags.length === 5
+
+  useSeo({
+    titel: region ? `${region.name} · ${t('saKicker')} ${t('saTitel')}` : t('saTitel'),
+    beschreibung: region ? fuelle(t('saSteckbriefSeo'), { name: region.name }) : undefined,
+    pfad: gebietPfad(ags),
+    nichtIndexieren: !region,
+  })
+
+  const gemeinden = useGebietsKarte(SAARLAND, 'gemeinde')
+  const kreise = useGebietsKarte(SAARLAND, 'kreis')
+  // Lagekarte: Gemeinde auf der Gemeindekarte; fehlt die, der Kreis auf der Kreiskarte
+  const lage = !istKreis && gemeinden ? { karte: gemeinden, hervor: ags } : kreise ? { karte: kreise, hervor: istKreis ? ags : ags.slice(0, 5) } : null
+
+  const { data: imKreis } = useApi<RegionenListe>(istKreis && gueltig ? `/api/regionen?land=${SAARLAND}&ebene=gemeinde` : '')
+  const gemeindenImKreis = useMemo(() => (imKreis?.regionen ?? []).filter((r) => r.kreis === ags), [imKreis, ags])
+
+  // Quellen der Kennzahlen, jede nur einmal
+  const quellen = useMemo(() => {
+    const m = new Map<string, RegionQuelle>()
+    for (const k of data?.kennzahlen ?? []) if (k.quelle && !m.has(k.quelle.slug)) m.set(k.quelle.slug, k.quelle)
+    return [...m.values()]
+  }, [data])
+
+  const zurueck = (
+    <Link
+      to={ATLAS}
+      style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, textDecoration: 'none' }}
+    >
+      ← {t('saZurueck')}
+    </Link>
+  )
+
+  if (!gueltig || (error && !loading)) {
+    return (
+      <div>
+        {zurueck}
+        <EmptyState text={t('saNichtGefunden')} />
+      </div>
+    )
+  }
+  if (!region) {
+    return (
+      <div>
+        {zurueck}
+        <Platzhalter zeilen={3} />
+      </div>
+    )
+  }
+
+  const kreis = data?.uebergeordnet.find((u) => u.ebene === 'kreis')
+  const dichte = region.einwohner != null && region.flaeche_km2 ? region.einwohner / region.flaeche_km2 : null
+  const stamm: [string, string][] = [
+    [t('saEinwohner'), region.einwohner != null ? zahl(region.einwohner, lang) : '–'],
+    [t('saFlaeche'), region.flaeche_km2 != null ? `${zahl(region.flaeche_km2, lang, 1)} km²` : '–'],
+    [t('saDichte'), dichte != null ? zahl(Math.round(dichte), lang) : '–'],
+  ]
+  if (data?.plz.length) stamm.push([t('saPlz'), data.plz.join(', ')])
+
+  const rangWort = (k: SteckbriefKennzahl) => (k.vergleich ? `${fuelle(t('saRang'), { rang: k.vergleich.rang, von: k.vergleich.von })} ${t(istKreis ? 'saRangKreise' : 'saRangGemeinden')}` : '')
+
+  return (
+    <div style={{ paddingBottom: spacing.xxl }}>
+      {zurueck}
+      <PageHeader
+        kicker={[region.typ, kreis && !istKreis ? kreis.name : t('saTitel')].filter(Boolean).join(' · ')}
+        title={region.name}
+        meta={region.einwohner_stand ? fuelle(t('saStandEinwohner'), { datum: datumKurz(region.einwohner_stand, lang) }) : undefined}
+      />
+
+      <div
+        style={
+          schmal
+            ? { display: 'grid', gap: spacing.xl }
+            : { display: 'grid', gridTemplateColumns: 'minmax(220px, 320px) minmax(0, 1fr)', columnGap: spacing.xxxl, alignItems: 'start' }
+        }
+      >
+        <div>
+          {lage ? (
+            <GebietsKarte karte={lage.karte} still hervor={lage.hervor} ariaLabel={fuelle(t('saLageAria'), { name: region.name })} />
+          ) : (
+            <Platzhalter zeilen={1} />
+          )}
+          {kreis && !istKreis && (
+            <p style={{ margin: `${spacing.sm}px 0 0`, fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted }}>
+              {t('saKreisWort')}:{' '}
+              <Link to={gebietPfad(kreis.ags)} style={{ color: c.ink }}>
+                {kreis.name}
+              </Link>
+            </p>
+          )}
+        </div>
+
+        <Section title={t('saStammdaten')}>
+          <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacing.xl, rowGap: spacing.sm }}>
+            {stamm.map(([name, wert]) => (
+              <div key={name} style={{ display: 'contents' }}>
+                <dt style={{ fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, alignSelf: 'baseline' }}>{name}</dt>
+                <dd style={{ margin: 0, fontFamily: fonts.mono, fontSize: fontSize.md, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: c.ink }}>{wert}</dd>
+              </div>
+            ))}
+          </dl>
+          <div style={{ marginTop: spacing.md }}>
+            <QuellenZeile quelle={data?.quelle_stammdaten} stand={data?.quelle_stammdaten?.stand} />
+          </div>
+        </Section>
+      </div>
+
+      <Section title={t('saKennzahlenTitel')} aside={t('saKennzahlenAside')}>
+        {!data?.kennzahlen.length ? (
+          <EmptyState text={t('saKennzahlenLeer')} />
+        ) : (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {data.kennzahlen.map((k) => (
+              <li
+                key={k.slug}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: schmal ? '1fr auto' : 'minmax(0, 1fr) auto auto',
+                  columnGap: spacing.xl,
+                  rowGap: spacing.xs,
+                  alignItems: 'baseline',
+                  padding: `${spacing.md}px 0`,
+                  borderTop: `1px solid ${c.border}`,
+                }}
+              >
+                <span>
+                  <span style={{ display: 'block', fontFamily: fonts.display, fontWeight: 700, fontSize: fontSize.md, color: c.ink }}>{k.name}</span>
+                  <span style={{ display: 'block', fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted }}>
+                    {[zeitMarke(k.zeitpunkt, k.takt, lang), rangWort(k), k.vergleich?.mittel != null ? `${t('saMittel')} ${wertText(k.vergleich.mittel, k, lang)}` : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <span style={{ fontFamily: fonts.mono, fontSize: fontSize.lg, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: k.wert != null ? c.ink : c.subtle, textAlign: 'right' }}>
+                  {k.wert != null ? wertText(k.wert, k, lang) : t('saGeheim')}
+                </span>
+                {k.vorwert && (
+                  <span style={{ fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, textAlign: 'right', gridColumn: schmal ? '1 / -1' : undefined }}>
+                    {t('saVorwert')} {zeitMarke(k.vorwert.zeitpunkt, k.takt, lang)}: {wertText(k.vorwert.wert, k, lang)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {quellen.length > 0 && (
+          <div style={{ marginTop: spacing.md, display: 'grid', gap: spacing.sm }}>
+            {quellen.map((q) => (
+              <QuellenZeile key={q.slug} quelle={q} stand={q.stand} />
+            ))}
+          </div>
+        )}
+      </Section>
+
+      {(istKreis ? gemeindenImKreis.length > 0 : (data?.nachbarn_im_kreis.length ?? 0) > 0) && (
+        <Section title={t(istKreis ? 'saGemeindenImKreis' : 'saNachbarnTitel')} last>
+          <ul
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              display: 'grid',
+              gridTemplateColumns: schmal ? '1fr' : 'repeat(auto-fill, minmax(240px, 1fr))',
+              columnGap: spacing.xl,
+            }}
+          >
+            {(istKreis ? gemeindenImKreis : data!.nachbarn_im_kreis).map((n) => (
+              <li key={n.ags} style={{ borderTop: `1px solid ${c.border}` }}>
+                <Link
+                  to={gebietPfad(n.ags)}
+                  className="rp-zeile"
+                  style={{ display: 'flex', alignItems: 'center', gap: spacing.md, minHeight: 44, padding: `${spacing.sm}px 0`, textDecoration: 'none', color: c.ink }}
+                >
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: fontSize.md }}>{n.name}</span>
+                    <span style={{ display: 'block', fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, lineHeight: lineHeight.normal }}>
+                      {[n.typ, n.einwohner != null ? fuelle(t('saEinwohnerKurz'), { n: zahl(n.einwohner, lang) }) : null].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className="rp-pfeil" style={{ color: c.subtle, display: 'flex' }}>
+                    <Piktogramm name="pfeil" size={18} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </div>
+  )
+}
