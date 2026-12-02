@@ -14,6 +14,7 @@ import { de as kleineAnfragenDe, en as kleineAnfragenEn } from './i18n/kleineAnf
 import { de as geruestDe, en as geruestEn } from './i18n/geruest'
 import { de as einstiegDe, en as einstiegEn } from './i18n/einstieg'
 import { de as europaDe, en as europaEn } from './i18n/europa'
+import { de as saarlandDe, en as saarlandEn } from './i18n/saarland'
 
 export const de = {
   ...commonDe,
@@ -30,6 +31,7 @@ export const de = {
   ...geruestDe,
   ...einstiegDe,
   ...europaDe,
+  ...saarlandDe,
 } as const
 
 export const en = {
@@ -47,6 +49,7 @@ export const en = {
   ...geruestEn,
   ...einstiegEn,
   ...europaEn,
+  ...saarlandEn,
 } as const
 
 export type I18nKey = keyof typeof de
