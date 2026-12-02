@@ -9,8 +9,10 @@ import { datumKurz, fuelle, zahl } from '../components/europa/format'
 import { QuellenZeile } from '../components/europa/QuellenZeile'
 import { GebietsKarte } from '../components/saarland/GebietsKarte'
 import { ATLAS, gebietPfad } from '../components/saarland/pfade'
-import type { RegionenListe, RegionQuelle, Steckbrief, SteckbriefKennzahl } from '../components/saarland/typen'
+import type { RegionenListe, Steckbrief, SteckbriefKennzahl } from '../components/saarland/typen'
 import { useGebietsKarte } from '../components/saarland/useGebietsKarte'
+import { BEREICH_KEY, BEREICHE, LEITKENNZAHL, type Bereich } from '../components/saarland/bereiche'
+import { Verlauf, type Reihe } from '../components/saarland/Verlauf'
 import { SAARLAND, wertText, zeitMarke } from '../components/saarland/werte'
 import { GERDA, WAHL_TYP_KEY, WAHL_TYPEN, wahlTypAus, type WahlRegion, type WahlTyp } from '../components/saarland/wahlen'
 import { WahlBalken } from '../components/saarland/WahlBalken'
@@ -56,12 +58,11 @@ export default function SaarlandGebiet() {
   )
   const gemeindenImKreis = useMemo(() => (imKreis?.regionen ?? []).filter((r) => r.kreis === ags), [imKreis, ags])
 
-  // Quellen der Kennzahlen, jede nur einmal
-  const quellen = useMemo(() => {
-    const m = new Map<string, RegionQuelle>()
-    for (const k of data?.kennzahlen ?? []) if (k.quelle && !m.has(k.quelle.slug)) m.set(k.quelle.slug, k.quelle)
-    return [...m.values()]
-  }, [data])
+  // Verlauf je Bereich: Zeitreihe der Leitkennzahl (Einwohner, Beschaeftigte), wenn das Gebiet sie hat
+  const hat = (slug: string) => !!data?.kennzahlen.some((k) => k.slug === slug && k.wert != null)
+  const { data: reiheBev } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.bevoelkerung) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.bevoelkerung}&ags=${ags}&lang=${lang}` : '')
+  const { data: reiheArb } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.arbeit) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.arbeit}&ags=${ags}&lang=${lang}` : '')
+  const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined }
 
   const zurueck = (
     <Link
@@ -147,53 +148,6 @@ export default function SaarlandGebiet() {
         </Section>
       </div>
 
-      <Section title={t('saKennzahlenTitel')} aside={t('saKennzahlenAside')}>
-        {!data?.kennzahlen.length ? (
-          <EmptyState text={t('saKennzahlenLeer')} />
-        ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {data.kennzahlen.map((k) => (
-              <li
-                key={k.slug}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: schmal ? '1fr auto' : 'minmax(0, 1fr) auto auto',
-                  columnGap: spacing.xl,
-                  rowGap: spacing.xs,
-                  alignItems: 'baseline',
-                  padding: `${spacing.md}px 0`,
-                  borderTop: `1px solid ${c.border}`,
-                }}
-              >
-                <span>
-                  <span style={{ display: 'block', fontFamily: fonts.display, fontWeight: 700, fontSize: fontSize.md, color: c.ink }}>{k.name}</span>
-                  <span style={{ display: 'block', fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted }}>
-                    {[zeitMarke(k.zeitpunkt, k.takt, lang), rangWort(k), k.vergleich?.mittel != null ? `${t('saMittel')} ${wertText(k.vergleich.mittel, k, lang)}` : null]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-                <span style={{ fontFamily: fonts.mono, fontSize: fontSize.lg, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: k.wert != null ? c.ink : c.subtle, textAlign: 'right' }}>
-                  {k.wert != null ? wertText(k.wert, k, lang) : t('saGeheim')}
-                </span>
-                {k.vorwert && (
-                  <span style={{ fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, textAlign: 'right', gridColumn: schmal ? '1 / -1' : undefined }}>
-                    {t('saVorwert')} {zeitMarke(k.vorwert.zeitpunkt, k.takt, lang)}: {wertText(k.vorwert.wert, k, lang)}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {quellen.length > 0 && (
-          <div style={{ marginTop: spacing.md, display: 'grid', gap: spacing.sm }}>
-            {quellen.map((q) => (
-              <QuellenZeile key={q.slug} quelle={q} stand={q.stand} />
-            ))}
-          </div>
-        )}
-      </Section>
-
       <Section title={t('saWahlenTitel')} aside={wahlReihe.length > 1 ? fuelle(t('saWahlenAside'), { von: wahlReihe[wahlReihe.length - 1].year, bis: wahlReihe[0].year, n: wahlReihe.length }) : undefined}>
         {!wahlen ? (
           <Platzhalter zeilen={3} />
@@ -227,6 +181,58 @@ export default function SaarlandGebiet() {
           </div>
         )}
       </Section>
+
+      {BEREICHE.map((b) => {
+        const ks = (data?.kennzahlen ?? []).filter((k) => k.bereich === b)
+        if (!ks.length) return null
+        const reihe = reihen[b]
+        const qs = [...new Map(ks.filter((k) => k.quelle).map((k) => [k.quelle!.slug, k.quelle!])).values()]
+        return (
+          <Section key={b} title={t(BEREICH_KEY[b])} aside={t('saBereichAside')}>
+            {reihe && <Verlauf reihe={reihe} />}
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {ks.map((k) => (
+                  <li
+                    key={k.slug}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: schmal ? '1fr auto' : 'minmax(0, 1fr) auto auto',
+                      columnGap: spacing.xl,
+                      rowGap: spacing.xs,
+                      alignItems: 'baseline',
+                      padding: `${spacing.md}px 0`,
+                      borderTop: `1px solid ${c.border}`,
+                    }}
+                  >
+                    <span>
+                      <span style={{ display: 'block', fontFamily: fonts.display, fontWeight: 700, fontSize: fontSize.md, color: c.ink }}>{k.name}</span>
+                      <span style={{ display: 'block', fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted }}>
+                        {[zeitMarke(k.zeitpunkt, k.takt, lang), rangWort(k), k.vergleich?.mittel != null ? `${t('saMittel')} ${wertText(k.vergleich.mittel, k, lang)}` : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    <span style={{ fontFamily: fonts.mono, fontSize: fontSize.lg, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: k.wert != null ? c.ink : c.subtle, textAlign: 'right' }}>
+                      {k.wert != null ? wertText(k.wert, k, lang) : t('saGeheim')}
+                    </span>
+                    {k.vorwert && (
+                      <span style={{ fontFamily: fonts.mono, fontSize: fontSize.xs, color: c.muted, textAlign: 'right', gridColumn: schmal ? '1 / -1' : undefined }}>
+                        {t('saVorwert')} {zeitMarke(k.vorwert.zeitpunkt, k.takt, lang)}: {wertText(k.vorwert.wert, k, lang)}
+                      </span>
+                    )}
+                  </li>
+              ))}
+            </ul>
+            {qs.length > 0 && (
+              <div style={{ marginTop: spacing.md, display: 'grid', gap: spacing.sm }}>
+                {qs.map((q) => (
+                  <QuellenZeile key={q.slug} quelle={q} stand={q.stand} />
+                ))}
+              </div>
+            )}
+          </Section>
+        )
+      })}
 
       {(istKreis ? gemeindenImKreis.length > 0 : (data?.nachbarn_im_kreis.length ?? 0) > 0) && (
         <Section title={t(istKreis ? 'saGemeindenImKreis' : 'saNachbarnTitel')} last>
