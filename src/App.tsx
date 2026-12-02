@@ -32,6 +32,7 @@ const EuropaAbstimmung = lazy(() => import('./pages/EuropaAbstimmung'))
 const EuropaAbgeordneter = lazy(() => import('./pages/EuropaAbgeordneter'))
 const Saarland = lazy(() => import('./pages/Saarland'))
 const SaarlandGebiet = lazy(() => import('./pages/SaarlandGebiet'))
+const SaarlandWahl = lazy(() => import('./pages/SaarlandWahl'))
 
 export default function App() {
   return (
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="saarland" element={<Saarland />} />
             <Route path="saarland/gemeinde/:ags" element={<SaarlandGebiet />} />
             <Route path="saarland/kreis/:ags" element={<SaarlandGebiet />} />
+            <Route path="saarland/wahl" element={<SaarlandWahl />} />
             <Route path="lobbyregister" element={<LobbyRegister />} />
             <Route path="mehr" element={<Mehr />} />
             <Route path="admin" element={<Admin />} />

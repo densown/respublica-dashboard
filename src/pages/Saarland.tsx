@@ -338,7 +338,7 @@ export default function Saarland() {
               {t('saWahlText')}
             </p>
             <Link
-              to="/wahlen?wahl=ltw-saarland-2027"
+              to={`${ATLAS}/wahl`}
               className="rp-zeile"
               style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.sm, minHeight: 44, fontFamily: fonts.mono, fontSize: fontSize.sm, fontWeight: 700, color: c.ink, textDecoration: 'none' }}
             >
