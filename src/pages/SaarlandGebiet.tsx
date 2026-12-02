@@ -66,7 +66,8 @@ export default function SaarlandGebiet() {
   const arbeitSlug = hat('arbeitslosenquote') ? 'arbeitslosenquote' : hat(LEITKENNZAHL.arbeit) ? LEITKENNZAHL.arbeit : null
   const { data: reiheBev } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.bevoelkerung) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.bevoelkerung}&ags=${vergleich}&lang=${lang}` : '')
   const { data: reiheArb } = useApi<Reihe>(gueltig && arbeitSlug ? `/api/regional/reihe?kennzahl=${arbeitSlug}&ags=${vergleich}&lang=${lang}` : '')
-  const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined }
+  const { data: reiheFin } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.finanzen) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.finanzen}&ags=${vergleich}&lang=${lang}` : '')
+  const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined, finanzen: reiheFin ?? undefined }
 
   const zurueck = (
     <Link
@@ -193,7 +194,7 @@ export default function SaarlandGebiet() {
         const qs = [...new Map(ks.filter((k) => k.quelle).map((k) => [k.quelle!.slug, k.quelle!])).values()]
         return (
           <Section key={b} title={t(BEREICH_KEY[b])} aside={t('saBereichAside')}>
-            {reihe && <Verlauf reihe={reihe} index={reihe.kennzahl.einheit !== '%'} />}
+            {reihe && <Verlauf reihe={reihe} index={reihe.kennzahl.einheit === 'Personen'} />}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {ks.map((k) => (
                   <li

@@ -115,7 +115,7 @@ export function Verlauf({ reihe, index = false }: VerlaufProps) {
         format={(v) => (index ? komma(v) : wertText(v, kz, lang))}
         formatMarke={(v) => (index ? v.toLocaleString(ort) : wertZahl(v, { dezimalen: Number.isInteger(v) ? 0 : 1 }, lang))}
         yTitel={yTitel}
-        abNull={!index && kz.einheit === '%'}
+        abNull={!index}
         hoehe={200}
         ariaLabel={fuelle(t('saVerlaufAria'), { name: kz.name, von: achse[0], bis: achse[achse.length - 1] })}
       />
