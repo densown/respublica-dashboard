@@ -99,7 +99,7 @@ export function Verlauf({ reihe, index = false }: VerlaufProps) {
     while (b >= 0 && w[b] == null) b--
     const va = w[a] as number
     const vb = w[b] as number
-    const diff = kz.einheit === '%' ? `${vorzeichen(vb - va)}${komma(Math.abs(vb - va))} ${t('saPunkte')}` : va ? `${vorzeichen(vb - va)}${komma(Math.abs(((vb - va) / va) * 100))} %` : '–'
+    const diff = kz.einheit === '%' ? `${vorzeichen(vb - va)}${komma(Math.abs(vb - va))} ${t('saPunkte')}` : va ? `${vorzeichen(vb - va)}${komma(Math.abs(((vb - va) / va) * 100))} %` : `${vorzeichen(vb - va)}${wertText(Math.abs(vb - va), kz, lang)}`
     return { r, i, a, b, va, vb, diff }
   })
   const gleicheEnden = ende.every((e) => e.a === ende[0].a && e.b === ende[0].b)
