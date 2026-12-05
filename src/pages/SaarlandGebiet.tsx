@@ -68,7 +68,8 @@ export default function SaarlandGebiet() {
   const { data: reiheArb } = useApi<Reihe>(gueltig && arbeitSlug ? `/api/regional/reihe?kennzahl=${arbeitSlug}&ags=${vergleich}&lang=${lang}` : '')
   const { data: reiheEne } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.energie) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.energie}&ags=${vergleich}&lang=${lang}` : '')
   const { data: reiheFin } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.finanzen) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.finanzen}&ags=${vergleich}&lang=${lang}` : '')
-  const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined, finanzen: reiheFin ?? undefined, energie: reiheEne ?? undefined }
+  const { data: reihePen } = useApi<Reihe>(gueltig && hat(LEITKENNZAHL.pendler) ? `/api/regional/reihe?kennzahl=${LEITKENNZAHL.pendler}&ags=${vergleich}&lang=${lang}` : '')
+  const reihen: Partial<Record<Bereich, Reihe>> = { bevoelkerung: reiheBev ?? undefined, arbeit: reiheArb ?? undefined, finanzen: reiheFin ?? undefined, energie: reiheEne ?? undefined, pendler: reihePen ?? undefined }
 
   const zurueck = (
     <Link
