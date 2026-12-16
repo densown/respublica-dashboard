@@ -18,6 +18,7 @@ import { AntwortKarte } from './kleineAnfragen/AntwortKarte'
 import type { ListeResponse } from './kleineAnfragen/types'
 import { useIsMobile } from '../hooks/useMediaQuery'
 import { useSeo } from '../hooks/useSeo'
+import { beschreibungAbgeordnete, titelAbgeordnete } from '../utils/seoTexte'
 import { useEigeneStimmen, useMeinOrt } from '../hooks/useMeins'
 import { anzeigeTitel, datumLang, ergebnisZeile, stimmenKurz } from '../components/bundestag/abstimmungText'
 import {
@@ -177,9 +178,23 @@ export default function Abgeordneter() {
 
   const nichtDa = !gueltig || profil.error === 'HTTP 404'
 
+  // Deutsch: dieselben Saetze, die die API ins HTML setzt (utils/seoTexte)
+  const seoGesamt = bilanz ? bilanz.ja + bilanz.nein + bilanz.enthalten + bilanz.abwesend : 0
   useSeo({
-    titel: person ? person.name : t('profileBack'),
-    beschreibung: dek || undefined,
+    titel: person
+      ? lang === 'de'
+        ? titelAbgeordnete(person.name, person.fraktion)
+        : person.name
+      : t('profileBack'),
+    beschreibung:
+      person && bilanz && lang === 'de'
+        ? beschreibungAbgeordnete({
+            name: person.name,
+            fraktion: person.fraktion,
+            teilgenommen: seoGesamt - bilanz.abwesend,
+            gesamt: seoGesamt,
+          })
+        : dek || undefined,
     pfad: gueltig ? `/bundestag/abgeordnete/${id}` : undefined,
     // Unbekannte Nummer: Seite bleibt erreichbar, aber nicht im Suchindex
     nichtIndexieren: nichtDa,
