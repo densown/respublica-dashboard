@@ -14,6 +14,7 @@ import { fontSize, fonts, lineHeight, motion, spacing } from '../design-system/t
 import { useApi } from '../hooks/useApi'
 import { useIsMobile } from '../hooks/useMediaQuery'
 import { useSeo } from '../hooks/useSeo'
+import { beschreibungAbstimmung, titelAbstimmung } from '../utils/seoTexte'
 import { useMeinOrt, useRundgang } from '../hooks/useMeins'
 import { MeineAbgeordneten } from '../components/einstieg/MeineAbgeordneten'
 import { SelbstAbstimmen } from '../components/einstieg/SelbstAbstimmen'
@@ -138,9 +139,25 @@ export default function Abstimmung() {
 
   const nichtDa = !gueltig || error === 'HTTP 404'
 
+  // Deutsch: dieselben Saetze, die die API ins HTML setzt (utils/seoTexte)
   useSeo({
-    titel: data ? anzeigeTitel(data.poll_titel) : t('votes'),
-    beschreibung: dek || undefined,
+    titel: data
+      ? lang === 'de'
+        ? titelAbstimmung(data.poll_titel)
+        : anzeigeTitel(data.poll_titel)
+      : t('votes'),
+    beschreibung: data
+      ? lang === 'de'
+        ? beschreibungAbstimmung({
+            pollTitel: data.poll_titel,
+            angenommen: data.angenommen,
+            ja: data.ergebnis.ja_gesamt,
+            nein: data.ergebnis.nein_gesamt,
+            datum: data.poll_datum,
+            kurztext: data.kurztext,
+          })
+        : dek || undefined
+      : undefined,
     pfad: gueltig ? `/bundestag/${id}` : undefined,
     // Unbekannte Nummer: Seite bleibt erreichbar, aber nicht im Suchindex
     nichtIndexieren: nichtDa,

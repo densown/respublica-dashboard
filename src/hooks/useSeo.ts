@@ -55,6 +55,15 @@ export function useSeo({ titel, beschreibung, pfad, nichtIndexieren }: SeoOption
     }
     kanonisch.href = url
 
+    // Strukturierte Daten der Einstiegsseite (von der API eingesetzt, mit
+    // data-seite) gelten nur fuer deren Adresse. Wechselt jemand in der App
+    // zu einer anderen Seite, faellt der Block weg, sonst beschreibt er die
+    // falsche Seite.
+    const aktuell = pfad ?? window.location.pathname
+    for (const el of document.head.querySelectorAll<HTMLScriptElement>('script[data-seite]')) {
+      if (el.dataset.seite !== aktuell) el.remove()
+    }
+
     setzeMeta('meta[property="og:title"]', 'property', 'og:title', voll)
     setzeMeta('meta[property="og:url"]', 'property', 'og:url', url)
 

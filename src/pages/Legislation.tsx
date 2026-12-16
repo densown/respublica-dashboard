@@ -37,6 +37,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useIsMobile } from '../hooks/useMediaQuery'
 import { useSeo } from '../hooks/useSeo'
 import { kiText } from '../utils/kiText'
+import { beschreibungGesetz, titelGesetz } from '../utils/seoTexte'
 
 const PAGE_SIZE = 20
 
@@ -100,7 +101,6 @@ function LegislationWelcome({
   statsError: string | null
 }) {
   const { c, t } = useTheme()
-  useSeo({ titel: "Gesetzesänderungen und Urteile", beschreibung: "Aktuelle Änderungen deutscher Gesetze mit Synopse und Zusammenfassung, dazu Urteile der Bundesgerichte." })
 
   const lawsVal =
     statsLoading || statsError
@@ -329,6 +329,29 @@ export default function Legislation() {
     }
     return listEntry
   }, [detail, listEntry, hasValidId, activeNumericId])
+
+  // Einzelseite: dieselben Saetze, die die API ins HTML setzt (utils/seoTexte).
+  // Vorher trug auch /gesetze/123 nach dem Laden den Titel der Liste, und
+  // Google sah je nach Abruf zwei verschiedene Titel.
+  const seoGesetz = mainTab === 'gesetze' && gesetzMerged ? gesetzMerged : null
+  const seoName = seoGesetz ? (seoGesetz.name || seoGesetz.titel || seoGesetz.kuerzel || '').trim() : ''
+  useSeo(
+    seoGesetz && seoName && lang === 'de'
+      ? {
+          titel: titelGesetz(seoName, seoGesetz.datum),
+          beschreibung: beschreibungGesetz({
+            name: seoName,
+            datum: seoGesetz.datum,
+            zusammenfassung: seoGesetz.zusammenfassung,
+          }),
+          pfad: `/gesetze/${seoGesetz.id}`,
+        }
+      : {
+          titel: 'Gesetzesänderungen und Urteile',
+          beschreibung:
+            'Aktuelle Änderungen deutscher Gesetze mit Synopse und Zusammenfassung, dazu Urteile der Bundesgerichte.',
+        },
+  )
 
   const lobbyLawEndpoint = useMemo(() => {
     if (mainTab !== 'gesetze') return ''
